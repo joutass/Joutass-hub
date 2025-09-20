@@ -1,0 +1,295 @@
+-- Joutass Hub Enhanced for Steal a Brainrot
+-- Created by @joutass
+-- Last Updated: 2025-09-20
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Configuration
+local Config = {
+    WalkSpeed = 100,
+    JumpPower = 100,
+    ESPEnabled = false,
+    AutoFarmEnabled = false,
+    InfiniteJumpEnabled = false,
+    SpeedBoostEnabled = false
+}
+
+-- Main UI Setup
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local UICorner = Instance.new("UICorner")
+local Title = Instance.new("TextLabel")
+local TabsFrame = Instance.new("Frame")
+
+-- UI Configuration
+ScreenGui.Parent = game:GetService("CoreGui")
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(89, 0, 179)
+MainFrame.Position = UDim2.new(0.5, -200, 0.5, -250)
+MainFrame.Size = UDim2.new(0, 400, 0, 500)
+MainFrame.Visible = false
+
+UICorner.Parent = MainFrame
+UICorner.CornerRadius = UDim.new(0, 10)
+
+-- ESP Function
+local function createESP(player)
+    local esp = Instance.new("BillboardGui")
+    esp.Name = "ESP"
+    esp.Size = UDim2.new(0, 200, 0, 50)
+    esp.AlwaysOnTop = true
+    esp.StudsOffset = Vector3.new(0, 2, 0)
+
+    local name = Instance.new("TextLabel")
+    name.Name = "PlayerName"
+    name.Size = UDim2.new(1, 0, 0, 50)
+    name.BackgroundTransparency = 1
+    name.TextColor3 = Color3.new(1, 1, 1)
+    name.TextStrokeTransparency = 0
+    name.TextSize = 14
+    name.Font = Enum.Font.GothamBold
+    name.Parent = esp
+
+    local function updateESP()
+        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            esp.Parent = player.Character.HumanoidRootPart
+            name.Text = string.format("%s\n[%d studs]", player.Name,
+                (player.Character.HumanoidRootPart.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude)
+        end
+    end
+
+    RunService.RenderStepped:Connect(function()
+        if Config.ESPEnabled then
+            updateESP()
+        end
+    end)
+end
+
+-- Infinite Jump Function
+UserInputService.JumpRequest:Connect(function()
+    if Config.InfiniteJumpEnabled then
+        LocalPlayer.Character:FindFirstChildOfClass('Humanoid'):ChangeState("Jumping")
+    end
+end)
+
+-- Speed Boost Function
+local function updateSpeedBoost()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        if Config.SpeedBoostEnabled then
+            LocalPlayer.Character.Humanoid.WalkSpeed = Config.WalkSpeed
+        else
+            LocalPlayer.Character.Humanoid.WalkSpeed = 16
+        end
+    end
+end
+
+-- Auto Farm Function
+local function startAutoFarm()
+    while Config.AutoFarmEnabled do
+        local nearest = nil
+        local minDistance = math.huge
+        
+        for _, item in pairs(workspace:GetChildren()) do
+            if item.Name == "CollectibleItem" then -- Replace with actual item name
+                local distance = (LocalPlayer.Character.HumanoidRootPart.Position - item.Position).Magnitude
+                if distance < minDistance then
+                    minDistance = distance
+                    nearest = item
+                end
+            end
+        end
+        
+        if nearest then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = nearest.CFrame
+        end
+        wait(0.1)
+    end
+end
+
+-- Teleport to Player Function
+local function teleportToPlayer(targetPlayer)
+    if targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = targetPlayer.Character.HumanoidRootPart.CFrame
+    end
+end
+
+-- Create Enhanced UI
+local function createEnhancedUI()
+    -- Tabs
+    local function createTab(name, position)
+        local tab = Instance.new("TextButton")
+        tab.Name = name .. "Tab"
+        tab.Parent = TabsFrame
+        tab.BackgroundColor3 = Color3.fromRGB(120, 0, 200)
+        tab.Position = position
+        tab.Size = UDim2.new(0, 100, 0, 30)
+        tab.Text = name
+        tab.TextColor3 = Color3.new(1, 1, 1)
+        
+        local tabCorner = Instance.new("UICorner")
+        tabCorner.Parent = tab
+        tabCorner.CornerRadius = UDim.new(0, 5)
+        
+        return tab
+    end
+
+    -- Create Buttons
+    local function createToggleButton(text, position, callback)
+        local button = Instance.new("TextButton")
+        button.Parent = MainFrame
+        button.Position = position
+        button.Size = UDim2.new(0, 180, 0, 35)
+        button.BackgroundColor3 = Color3.fromRGB(120, 0, 200)
+        button.Text = text
+        button.TextColor3 = Color3.new(1, 1, 1)
+        button.TextSize = 14
+        button.Font = Enum.Font.GothamBold
+        
+        local buttonCorner = Instance.new("UICorner")
+        buttonCorner.Parent = button
+        buttonCorner.CornerRadius = UDim.new(0, 5)
+        
+        button.MouseButton1Click:Connect(callback)
+        return button
+    end
+
+    -- Main Features
+    createToggleButton("Toggle ESP", UDim2.new(0.5, -90, 0.2, 0), function()
+        Config.ESPEnabled = not Config.ESPEnabled
+        notify("ESP: " .. (Config.ESPEnabled and "Enabled" or "Disabled"))
+    end)
+
+    createToggleButton("Infinite Jump", UDim2.new(0.5, -90, 0.3, 0), function()
+        Config.InfiniteJumpEnabled = not Config.InfiniteJumpEnabled
+        notify("Infinite Jump: " .. (Config.InfiniteJumpEnabled and "Enabled" or "Disabled"))
+    end)
+
+    createToggleButton("Speed Boost", UDim2.new(0.5, -90, 0.4, 0), function()
+        Config.SpeedBoostEnabled = not Config.SpeedBoostEnabled
+        updateSpeedBoost()
+        notify("Speed Boost: " .. (Config.SpeedBoostEnabled and "Enabled" or "Disabled"))
+    end)
+
+    createToggleButton("Auto Farm", UDim2.new(0.5, -90, 0.5, 0), function()
+        Config.AutoFarmEnabled = not Config.AutoFarmEnabled
+        if Config.AutoFarmEnabled then
+            startAutoFarm()
+        end
+        notify("Auto Farm: " .. (Config.AutoFarmEnabled and "Enabled" or "Disabled"))
+    end)
+
+    -- Player Teleport List
+    local playerList = Instance.new("ScrollingFrame")
+    playerList.Name = "PlayerList"
+    playerList.Parent = MainFrame
+    playerList.Position = UDim2.new(0.5, -90, 0.6, 0)
+    playerList.Size = UDim2.new(0, 180, 0, 100)
+    playerList.BackgroundColor3 = Color3.fromRGB(100, 0, 150)
+    playerList.BorderSizePixel = 0
+    playerList.ScrollBarThickness = 4
+    
+    local playerListLayout = Instance.new("UIListLayout")
+    playerListLayout.Parent = playerList
+    playerListLayout.Padding = UDim.new(0, 2)
+
+    -- Update Player List
+    local function updatePlayerList()
+        for _, child in pairs(playerList:GetChildren()) do
+            if child:IsA("TextButton") then
+                child:Destroy()
+            end
+        end
+
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                local playerButton = Instance.new("TextButton")
+                playerButton.Size = UDim2.new(1, -8, 0, 30)
+                playerButton.BackgroundColor3 = Color3.fromRGB(140, 0, 220)
+                playerButton.Text = player.Name
+                playerButton.TextColor3 = Color3.new(1, 1, 1)
+                playerButton.Parent = playerList
+                
+                playerButton.MouseButton1Click:Connect(function()
+                    teleportToPlayer(player)
+                    notify("Teleported to " .. player.Name)
+                end)
+            end
+        end
+    end
+
+    Players.PlayerAdded:Connect(updatePlayerList)
+    Players.PlayerRemoving:Connect(updatePlayerList)
+    updatePlayerList()
+end
+
+-- Notification System
+local function notify(text, duration)
+    duration = duration or 3
+    local notification = Instance.new("TextLabel")
+    notification.Parent = ScreenGui
+    notification.BackgroundColor3 = Color3.fromRGB(89, 0, 179)
+    notification.TextColor3 = Color3.new(1, 1, 1)
+    notification.Size = UDim2.new(0, 200, 0, 30)
+    notification.Position = UDim2.new(0.5, -100, 0.9, 0)
+    notification.Text = text
+    notification.TextSize = 14
+    notification.BackgroundTransparency = 0.3
+    
+    local notifCorner = Instance.new("UICorner")
+    notifCorner.Parent = notification
+    notifCorner.CornerRadius = UDim.new(0, 5)
+    
+    local function fadeOut()
+        local tween = TweenService:Create(notification, TweenInfo.new(0.5), {BackgroundTransparency = 1, TextTransparency = 1})
+        tween:Play()
+        tween.Completed:Connect(function()
+            notification:Destroy()
+        end)
+    end
+    
+    delay(duration, fadeOut)
+end
+
+-- Initialize ESP for all players
+for _, player in pairs(Players:GetPlayers()) do
+    if player ~= LocalPlayer then
+        createESP(player)
+    end
+end
+
+Players.PlayerAdded:Connect(function(player)
+    if player ~= LocalPlayer then
+        createESP(player)
+    end
+end)
+
+-- Toggle UI
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        MainFrame.Visible = not MainFrame.Visible
+    end
+end)
+
+-- Mobile Support
+if UserInputService.TouchEnabled then
+    local mobileButton = Instance.new("ImageButton")
+    mobileButton.Size = UDim2.new(0, 50, 0, 50)
+    mobileButton.Position = UDim2.new(0.9, 0, 0.8, 0)
+    mobileButton.BackgroundTransparency = 0.5
+    mobileButton.Parent = ScreenGui
+    
+    mobileButton.MouseButton1Click:Connect(function()
+        MainFrame.Visible = not MainFrame.Visible
+    end)
+end
+
+-- Initialize
+createEnhancedUI()
+notify("Joutass Hub Enhanced Loaded!\nPress Right Shift to toggle", 5)
