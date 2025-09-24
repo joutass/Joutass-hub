@@ -1,0 +1,711 @@
+-- JoutasS Hub - 99 Noites na Floresta
+-- Script completo com interface avançada
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local GuiService = game:GetService("GuiService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Detectar se é mobile
+local isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+
+-- Variáveis de controle
+local JoutassHub = {
+    enabled = true,
+    autoWood = false,
+    autoPlant = false,
+    autoFeed = false,
+    autoEat = false,
+    hitboxEnabled = false,
+    teleportItems = false,
+    autoFirewood = false,
+    connections = {}
+}
+
+-- Criar animação de carregamento
+local function createLoadingScreen()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "JoutassLoading"
+    screenGui.Parent = playerGui
+    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    
+    local background = Instance.new("Frame")
+    background.Size = UDim2.new(1, 0, 1, 0)
+    background.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    background.BorderSizePixel = 0
+    background.Parent = screenGui
+    
+    local welcomeText = Instance.new("TextLabel")
+    welcomeText.Size = UDim2.new(0.8, 0, 0.2, 0)
+    welcomeText.Position = UDim2.new(0.1, 0, 0.4, 0)
+    welcomeText.BackgroundTransparency = 1
+    welcomeText.Text = "Seja bem-vindo ao JoutasS Hub"
+    welcomeText.TextColor3 = Color3.fromRGB(138, 43, 226)
+    welcomeText.TextScaled = true
+    welcomeText.Font = Enum.Font.GothamBold
+    welcomeText.Parent = background
+    
+    -- Animação de entrada
+    welcomeText.TextTransparency = 1
+    local fadeIn = TweenService:Create(welcomeText, TweenInfo.new(1, Enum.EasingStyle.Quad), {TextTransparency = 0})
+    fadeIn:Play()
+    
+    wait(2)
+    
+    -- Animação de saída gradual
+    for i = 0, 1, 0.05 do
+        welcomeText.TextTransparency = i
+        background.BackgroundTransparency = i
+        wait(0.1)
+    end
+    
+    wait(1)
+    screenGui:Destroy()
+end
+
+-- Função para criar a interface principal
+local function createMainGUI()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "JoutassHub"
+    screenGui.Parent = playerGui
+    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    
+    -- Ajustar tamanho baseado na plataforma
+    local frameSize = isMobile and UDim2.new(0.95, 0, 0.8, 0) or UDim2.new(0, 600, 0, 450)
+    local framePosition = isMobile and UDim2.new(0.025, 0, 0.1, 0) or UDim2.new(0.5, -300, 0.5, -225)
+    
+    -- Frame principal
+    local mainFrame = Instance.new("Frame")
+    mainFrame.Size = frameSize
+    mainFrame.Position = framePosition
+    mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Parent = screenGui
+    mainFrame.Active = true
+    
+    -- Tornar arrastável apenas no PC
+    if not isMobile then
+        mainFrame.Draggable = true
+    end
+    
+    -- Borda neon
+    local border = Instance.new("UIStroke")
+    border.Color = Color3.fromRGB(138, 43, 226)
+    border.Thickness = 3
+    border.Parent = mainFrame
+    
+    -- Efeito de brilho
+    local shadow = Instance.new("ImageLabel")
+    shadow.Size = UDim2.new(1, 20, 1, 20)
+    shadow.Position = UDim2.new(0, -10, 0, -10)
+    shadow.BackgroundTransparency = 1
+    shadow.Image = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+    shadow.ImageColor3 = Color3.fromRGB(138, 43, 226)
+    shadow.ImageTransparency = 0.8
+    shadow.ZIndex = mainFrame.ZIndex - 1
+    shadow.Parent = mainFrame
+    
+    -- Cantos arredondados
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 15)
+    corner.Parent = mainFrame
+    
+    -- Título
+    local titleSize = isMobile and 16 or 18
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, isMobile and 35 or 40)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = isMobile and "JoutasS Hub Mobile" or "JoutasS Hub - 99 Noites na Floresta"
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.TextSize = titleSize
+    title.Font = Enum.Font.GothamBold
+    title.Parent = mainFrame
+    
+    -- Botão de fechar
+    local buttonSize = isMobile and 40 or 30
+    local closeButton = Instance.new("TextButton")
+    closeButton.Size = UDim2.new(0, buttonSize, 0, buttonSize)
+    closeButton.Position = UDim2.new(1, -(buttonSize + 5), 0, 5)
+    closeButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    closeButton.Text = "X"
+    closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeButton.TextSize = isMobile and 18 or 16
+    closeButton.Font = Enum.Font.GothamBold
+    closeButton.Parent = mainFrame
+    
+    local closeCorner = Instance.new("UICorner")
+    closeCorner.CornerRadius = UDim.new(0, 8)
+    closeCorner.Parent = closeButton
+    
+    closeButton.MouseButton1Click:Connect(function()
+        screenGui:Destroy()
+    end)
+    
+    -- ScrollingFrame para as opções
+    local topOffset = isMobile and 50 or 60
+    local scrollFrame = Instance.new("ScrollingFrame")
+    scrollFrame.Size = UDim2.new(1, -20, 1, -topOffset)
+    scrollFrame.Position = UDim2.new(0, 10, 0, topOffset - 10)
+    scrollFrame.BackgroundTransparency = 1
+    scrollFrame.BorderSizePixel = 0
+    scrollFrame.ScrollBarThickness = isMobile and 12 : 8
+    scrollFrame.Parent = mainFrame
+    
+    -- Layout para organizar os elementos
+    local layout = Instance.new("UIListLayout")
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 8)
+    layout.Parent = scrollFrame
+    
+    return scrollFrame, screenGui
+end
+
+-- Função para criar botões
+local function createButton(parent, text, callback, layoutOrder)
+    local buttonHeight = isMobile and 45 or 35
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -10, 0, buttonHeight)
+    button.BackgroundColor3 = Color3.fromRGB(45, 45, 65)
+    button.Text = text
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.TextSize = isMobile and 16 or 14
+    button.Font = Enum.Font.Gotham
+    button.LayoutOrder = layoutOrder
+    button.Parent = parent
+    button.TextScaled = isMobile
+    
+    local buttonCorner = Instance.new("UICorner")
+    buttonCorner.CornerRadius = UDim.new(0, 8)
+    buttonCorner.Parent = button
+    
+    local buttonBorder = Instance.new("UIStroke")
+    buttonBorder.Color = Color3.fromRGB(138, 43, 226)
+    buttonBorder.Thickness = 1
+    buttonBorder.Parent = button
+    
+    -- Efeito hover
+    button.MouseEnter:Connect(function()
+        TweenService:Create(button, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(65, 65, 85)}):Play()
+    end)
+    
+    button.MouseLeave:Connect(function()
+        TweenService:Create(button, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(45, 45, 65)}):Play()
+    end)
+    
+    button.MouseButton1Click:Connect(callback)
+    
+    return button
+end
+
+-- Função para criar toggles
+local function createToggle(parent, text, callback, layoutOrder)
+    local frameHeight = isMobile and 45 or 35
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, -10, 0, frameHeight)
+    frame.BackgroundColor3 = Color3.fromRGB(45, 45, 65)
+    frame.LayoutOrder = layoutOrder
+    frame.Parent = parent
+    
+    local frameCorner = Instance.new("UICorner")
+    frameCorner.CornerRadius = UDim.new(0, 8)
+    frameCorner.Parent = frame
+    
+    local frameBorder = Instance.new("UIStroke")
+    frameBorder.Color = Color3.fromRGB(138, 43, 226)
+    frameBorder.Thickness = 1
+    frameBorder.Parent = frame
+    
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, isMobile and -80 or -50, 1, 0)
+    label.Position = UDim2.new(0, 10, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextSize = isMobile and 16 : 14
+    label.Font = Enum.Font.Gotham
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.TextScaled = isMobile
+    label.Parent = frame
+    
+    local toggleWidth = isMobile and 60 or 40
+    local toggleHeight = isMobile and 35 or 25
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(0, toggleWidth, 0, toggleHeight)
+    toggle.Position = UDim2.new(1, -(toggleWidth + 10), 0.5, -(toggleHeight/2))
+    toggle.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    toggle.Text = "OFF"
+    toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+    toggle.TextSize = isMobile and 14 or 12
+    toggle.Font = Enum.Font.GothamBold
+    toggle.Parent = frame
+    
+    local toggleCorner = Instance.new("UICorner")
+    toggleCorner.CornerRadius = UDim.new(0, 6)
+    toggleCorner.Parent = toggle
+    
+    local isOn = false
+    
+    toggle.MouseButton1Click:Connect(function()
+        isOn = not isOn
+        if isOn then
+            toggle.BackgroundColor3 = Color3.fromRGB(50, 255, 50)
+            toggle.Text = "ON"
+        else
+            toggle.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+            toggle.Text = "OFF"
+        end
+        callback(isOn)
+    end)
+    
+    return frame, toggle
+end
+
+-- Funções do jogo
+local function getClosestWood()
+    local closestWood = nil
+    local closestDistance = math.huge
+    
+    for _, obj in pairs(Workspace:GetChildren()) do
+        if obj.Name:find("Wood") or obj.Name:find("Log") or obj.Name:find("Tree") then
+            if obj:FindFirstChild("Part") or obj:IsA("Part") then
+                local distance = (player.Character.HumanoidRootPart.Position - obj.Position).Magnitude
+                if distance < closestDistance then
+                    closestDistance = distance
+                    closestWood = obj
+                end
+            end
+        end
+    end
+    
+    return closestWood
+end
+
+local function collectWood()
+    if not JoutassHub.autoWood then return end
+    
+    local wood = getClosestWood()
+    if wood then
+        player.Character.HumanoidRootPart.CFrame = wood.CFrame
+        wait(0.5)
+        -- Simular clique para coletar
+        if wood:FindFirstChild("ClickDetector") then
+            fireclickdetector(wood.ClickDetector)
+        end
+    end
+end
+
+local function autoPlantSeeds()
+    if not JoutassHub.autoPlant then return end
+    
+    -- Procurar por fogueira
+    local campfire = Workspace:FindFirstChild("Campfire") or Workspace:FindFirstChild("Fire")
+    if campfire then
+        local positions = {
+            Vector3.new(5, 0, 0),
+            Vector3.new(-5, 0, 0),
+            Vector3.new(0, 0, 5),
+            Vector3.new(0, 0, -5),
+            Vector3.new(3, 0, 3),
+            Vector3.new(-3, 0, -3),
+            Vector3.new(3, 0, -3),
+            Vector3.new(-3, 0, 3)
+        }
+        
+        for _, offset in pairs(positions) do
+            local plantPos = campfire.Position + offset
+            player.Character.HumanoidRootPart.CFrame = CFrame.new(plantPos)
+            wait(0.3)
+            -- Plantar sementes (simular ação)
+        end
+    end
+end
+
+local function increaseHitbox()
+    if not JoutassHub.hitboxEnabled then return end
+    
+    for _, obj in pairs(Workspace:GetChildren()) do
+        if obj.Name:find("Wood") or obj.Name:find("Berry") or obj.Name:find("Item") then
+            if obj:IsA("Part") then
+                obj.Size = obj.Size * 3
+                obj.Transparency = 0.8
+            end
+        end
+    end
+end
+
+local function teleportItems()
+    if not JoutassHub.teleportItems then return end
+    
+    for _, obj in pairs(Workspace:GetChildren()) do
+        if obj.Name:find("Wood") or obj.Name:find("Berry") or obj.Name:find("Stone") or obj.Name:find("Stick") then
+            if obj:IsA("Part") and obj.Position then
+                obj.CFrame = player.Character.HumanoidRootPart.CFrame
+            end
+        end
+    end
+end
+
+local function teleportToChildren()
+    local children = {}
+    for _, obj in pairs(Workspace:GetChildren()) do
+        if obj.Name:find("Child") or obj.Name:find("Kid") then
+            table.insert(children, obj)
+        end
+    end
+    
+    if #children > 0 then
+        local randomChild = children[math.random(1, #children)]
+        player.Character.HumanoidRootPart.CFrame = randomChild.CFrame
+    end
+end
+
+local function teleportToChest()
+    local chest = Workspace:FindFirstChild("Chest") or Workspace:FindFirstChild("Container")
+    if chest then
+        player.Character.HumanoidRootPart.CFrame = chest.CFrame
+    end
+end
+
+local function autoFeedFire()
+    if not JoutassHub.autoFirewood then return end
+    
+    local campfire = Workspace:FindFirstChild("Campfire") or Workspace:FindFirstChild("Fire")
+    if campfire then
+        -- Procurar madeira no inventário e adicionar ao fogo
+        player.Character.HumanoidRootPart.CFrame = campfire.CFrame
+        wait(0.5)
+        -- Simular ação de adicionar madeira
+    end
+end
+
+local function autoEatFood()
+    if not JoutassHub.autoEat then return end
+    
+    -- Procurar por comida no inventário
+    local foods = {"RawMeat", "CookedMeat", "Berry", "Morsel", "Steak"}
+    
+    for _, foodName in pairs(foods) do
+        local food = player.Backpack:FindFirstChild(foodName)
+        if food then
+            -- Equipar e usar comida
+            player.Character.Humanoid:EquipTool(food)
+            wait(0.5)
+            food:Activate()
+            break
+        end
+    end
+end
+
+-- Sistema de estruturas
+local function teleportToStructure(structureName)
+    local structure = Workspace:FindFirstChild(structureName)
+    if structure then
+        player.Character.HumanoidRootPart.CFrame = structure.CFrame
+    end
+end
+
+-- Loop principal
+local function startMainLoop()
+    JoutassHub.connections.mainLoop = RunService.Heartbeat:Connect(function()
+        if JoutassHub.autoWood then
+            collectWood()
+        end
+        
+        if JoutassHub.autoPlant then
+            autoPlantSeeds()
+        end
+        
+        if JoutassHub.hitboxEnabled then
+            increaseHitbox()
+        end
+        
+        if JoutassHub.teleportItems then
+            teleportItems()
+        end
+        
+        if JoutassHub.autoFirewood then
+            autoFeedFire()
+        end
+        
+        if JoutassHub.autoEat then
+            autoEatFood()
+        end
+    end)
+end
+
+-- Função principal
+local function initializeHub()
+    -- Mostrar tela de carregamento
+    createLoadingScreen()
+    
+    -- Criar interface principal
+    local scrollFrame, screenGui = createMainGUI()
+    
+    -- Criar botão flutuante para mobile
+    if isMobile then
+        local floatingButton = Instance.new("TextButton")
+        floatingButton.Size = UDim2.new(0, 60, 0, 60)
+        floatingButton.Position = UDim2.new(1, -70, 0, 100)
+        floatingButton.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+        floatingButton.Text = "🎮"
+        floatingButton.TextSize = 25
+        floatingButton.Font = Enum.Font.GothamBold
+        floatingButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+        floatingButton.ZIndex = 1000
+        floatingButton.Parent = screenGui
+        
+        local floatingCorner = Instance.new("UICorner")
+        floatingCorner.CornerRadius = UDim.new(0.5, 0)
+        floatingCorner.Parent = floatingButton
+        
+        local floatingStroke = Instance.new("UIStroke")
+        floatingStroke.Color = Color3.fromRGB(255, 255, 255)
+        floatingStroke.Thickness = 2
+        floatingStroke.Parent = floatingButton
+        
+        -- Fazer o botão flutuante arrastável
+        local dragging = false
+        local dragStart = nil
+        local startPos = nil
+        
+        floatingButton.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                dragStart = input.Position
+                startPos = floatingButton.Position
+            end
+        end)
+        
+        floatingButton.InputChanged:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch and dragging then
+                local delta = input.Position - dragStart
+                floatingButton.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            end
+        end)
+        
+        floatingButton.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch then
+                dragging = false
+            end
+        end)
+        
+        -- Toggle da interface
+        floatingButton.MouseButton1Click:Connect(function()
+            if not dragging then
+                screenGui.Enabled = not screenGui.Enabled
+            end
+        end)
+        
+        -- Inicialmente esconder a interface principal no mobile
+        screenGui.Enabled = false
+    end
+    
+    -- Seção: Coleta Automática
+    local sectionHeight = isMobile and 30 or 25
+    local sectionLabel1 = Instance.new("TextLabel")
+    sectionLabel1.Size = UDim2.new(1, -10, 0, sectionHeight)
+    sectionLabel1.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+    sectionLabel1.Text = "🌲 COLETA AUTOMÁTICA"
+    sectionLabel1.TextColor3 = Color3.fromRGB(255, 255, 255)
+    sectionLabel1.TextSize = isMobile and 16 or 14
+    sectionLabel1.Font = Enum.Font.GothamBold
+    sectionLabel1.LayoutOrder = 1
+    sectionLabel1.Parent = scrollFrame
+    
+    local sectionCorner1 = Instance.new("UICorner")
+    sectionCorner1.CornerRadius = UDim.new(0, 6)
+    sectionCorner1.Parent = sectionLabel1
+    
+    createToggle(scrollFrame, "Auto Coletar Madeira", function(state)
+        JoutassHub.autoWood = state
+    end, 2)
+    
+    createToggle(scrollFrame, "Auto Plantar ao Redor da Fogueira", function(state)
+        JoutassHub.autoPlant = state
+    end, 3)
+    
+    createToggle(scrollFrame, "Auto Alimentar Fogueira", function(state)
+        JoutassHub.autoFirewood = state
+    end, 4)
+    
+    createToggle(scrollFrame, "Auto Comer (Cru/Cozido)", function(state)
+        JoutassHub.autoEat = state
+    end, 5)
+    
+    -- Seção: Melhorias
+    local sectionLabel2 = Instance.new("TextLabel")
+    sectionLabel2.Size = UDim2.new(1, -10, 0, sectionHeight)
+    sectionLabel2.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+    sectionLabel2.Text = "⚡ MELHORIAS"
+    sectionLabel2.TextColor3 = Color3.fromRGB(255, 255, 255)
+    sectionLabel2.TextSize = isMobile and 16 or 14
+    sectionLabel2.Font = Enum.Font.GothamBold
+    sectionLabel2.LayoutOrder = 6
+    sectionLabel2.Parent = scrollFrame
+    
+    local sectionCorner2 = Instance.new("UICorner")
+    sectionCorner2.CornerRadius = UDim.new(0, 6)
+    sectionCorner2.Parent = sectionLabel2
+    
+    createToggle(scrollFrame, "Aumentar Hitbox dos Itens", function(state)
+        JoutassHub.hitboxEnabled = state
+    end, 7)
+    
+    createToggle(scrollFrame, "Teleportar Itens para Você", function(state)
+        JoutassHub.teleportItems = state
+    end, 8)
+    
+    -- Seção: Teleportes
+    local sectionLabel3 = Instance.new("TextLabel")
+    sectionLabel3.Size = UDim2.new(1, -10, 0, sectionHeight)
+    sectionLabel3.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+    sectionLabel3.Text = "🚀 TELEPORTES"
+    sectionLabel3.TextColor3 = Color3.fromRGB(255, 255, 255)
+    sectionLabel3.TextSize = isMobile and 16 or 14
+    sectionLabel3.Font = Enum.Font.GothamBold
+    sectionLabel3.LayoutOrder = 9
+    sectionLabel3.Parent = scrollFrame
+    
+    local sectionCorner3 = Instance.new("UICorner")
+    sectionCorner3.CornerRadius = UDim.new(0, 6)
+    sectionCorner3.Parent = sectionLabel3
+    
+    createButton(scrollFrame, "Teleportar para as Crianças", function()
+        teleportToChildren()
+    end, 10)
+    
+    createButton(scrollFrame, "Teleportar para o Baú", function()
+        teleportToChest()
+    end, 11)
+    
+    createButton(scrollFrame, "Teleportar para Árvores", function()
+        local wood = getClosestWood()
+        if wood then
+            player.Character.HumanoidRootPart.CFrame = wood.CFrame
+        end
+    end, 12)
+    
+    -- Seção: Estruturas
+    local sectionLabel4 = Instance.new("TextLabel")
+    sectionLabel4.Size = UDim2.new(1, -10, 0, sectionHeight)
+    sectionLabel4.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+    sectionLabel4.Text = "🏠 ESTRUTURAS"
+    sectionLabel4.TextColor3 = Color3.fromRGB(255, 255, 255)
+    sectionLabel4.TextSize = isMobile and 16 or 14
+    sectionLabel4.Font = Enum.Font.GothamBold
+    sectionLabel4.LayoutOrder = 13
+    sectionLabel4.Parent = scrollFrame
+    
+    local sectionCorner4 = Instance.new("UICorner")
+    sectionCorner4.CornerRadius = UDim.new(0, 6)
+    sectionCorner4.Parent = sectionLabel4
+    
+    local structures = {"House", "Tent", "Shelter", "Base", "Camp"}
+    for i, structureName in pairs(structures) do
+        createButton(scrollFrame, "TP para " .. structureName, function()
+            teleportToStructure(structureName)
+        end, 13 + i)
+    end
+    
+    -- Seção: Utilitários
+    local sectionLabel5 = Instance.new("TextLabel")
+    sectionLabel5.Size = UDim2.new(1, -10, 0, sectionHeight)
+    sectionLabel5.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+    sectionLabel5.Text = "🔧 UTILITÁRIOS"
+    sectionLabel5.TextColor3 = Color3.fromRGB(255, 255, 255)
+    sectionLabel5.TextSize = isMobile and 16 or 14
+    sectionLabel5.Font = Enum.Font.GothamBold
+    sectionLabel5.LayoutOrder = 20
+    sectionLabel5.Parent = scrollFrame
+    
+    local sectionCorner5 = Instance.new("UICorner")
+    sectionCorner5.CornerRadius = UDim.new(0, 6)
+    sectionCorner5.Parent = sectionLabel5
+    
+    createButton(scrollFrame, "Resetar Personagem", function()
+        player.Character.Humanoid.Health = 0
+    end, 21)
+    
+    createButton(scrollFrame, "Limpar Itens do Chão", function()
+        for _, obj in pairs(Workspace:GetChildren()) do
+            if obj.Name:find("Wood") or obj.Name:find("Berry") or obj.Name:find("Stone") then
+                obj:Destroy()
+            end
+        end
+    end, 22)
+    
+    createButton(scrollFrame, "Velocidade x2", function()
+        player.Character.Humanoid.WalkSpeed = 32
+    end, 23)
+    
+    createButton(scrollFrame, "Velocidade Normal", function()
+        player.Character.Humanoid.WalkSpeed = 16
+    end, 24)
+    
+    createButton(scrollFrame, "Pulo Alto", function()
+        player.Character.Humanoid.JumpPower = 100
+    end, 25)
+    
+    -- Ajustar tamanho do scroll
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 20)
+    layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        scrollFrame.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 20)
+    end)
+    
+    -- Iniciar loop principal
+    startMainLoop()
+    
+    print("JoutasS Hub carregado com sucesso!")
+end
+
+-- Executar o hub
+initializeHub()
+
+-- Tecla para mostrar/esconder (F para toggle no PC)
+UserInputService.InputBegan:Connect(function(input)
+    if not isMobile and input.KeyCode == Enum.KeyCode.F then
+        local gui = playerGui:FindFirstChild("JoutassHub")
+        if gui then
+            gui.Enabled = not gui.Enabled
+        end
+    end
+end)
+
+-- Notificação para mobile
+if isMobile then
+    local notification = Instance.new("ScreenGui")
+    notification.Name = "MobileNotification"
+    notification.Parent = playerGui
+    
+    local notifFrame = Instance.new("Frame")
+    notifFrame.Size = UDim2.new(0.8, 0, 0, 80)
+    notifFrame.Position = UDim2.new(0.1, 0, 0, 20)
+    notifFrame.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+    notifFrame.Parent = notification
+    
+    local notifCorner = Instance.new("UICorner")
+    notifCorner.CornerRadius = UDim.new(0, 10)
+    notifCorner.Parent = notifFrame
+    
+    local notifText = Instance.new("TextLabel")
+    notifText.Size = UDim2.new(1, -20, 1, 0)
+    notifText.Position = UDim2.new(0, 10, 0, 0)
+    notifText.BackgroundTransparency = 1
+    notifText.Text = "📱 Toque no botão flutuante para abrir o hub!"
+    notifText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    notifText.TextSize = 16
+    notifText.Font = Enum.Font.GothamBold
+    notifText.TextScaled = true
+    notifText.Parent = notifFrame
+    
+    -- Remover notificação após 5 segundos
+    wait(5)
+    notification:Destroy()
+end
