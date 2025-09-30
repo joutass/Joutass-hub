@@ -1,0 +1,112 @@
+-- PDV Hub - Plants vs Brainrots
+-- Desenvolvido por JP
+
+-- Interface Loading
+local TweenService = game:GetService("TweenService")
+local Player = game.Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+
+-- Tela inicial
+local ScreenGui = Instance.new("ScreenGui", CoreGui)
+ScreenGui.Name = "PDVHub"
+
+local Frame = Instance.new("Frame", ScreenGui)
+Frame.Size = UDim2.new(1,0,1,0)
+Frame.BackgroundColor3 = Color3.fromRGB(0,0,0)
+
+local Text = Instance.new("TextLabel", Frame)
+Text.Size = UDim2.new(1,0,1,0)
+Text.BackgroundTransparency = 1
+Text.Text = "🚀 Seja bem-vindo ao PDV Hub 🚀"
+Text.TextColor3 = Color3.fromRGB(0,255,180)
+Text.TextScaled = true
+Text.Font = Enum.Font.GothamBold
+
+TweenService:Create(Text, TweenInfo.new(3), {TextTransparency = 1}):Play()
+task.wait(5)
+Frame:Destroy()
+
+-- Criar biblioteca de UI
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"))()
+local Window = Library.CreateLib("PDV Hub ⚙️ | Plants vs Brainrots", "Midnight")
+
+-- Aba Principal
+local Main = Window:NewTab("Main")
+local Auto = Main:NewSection("Automação")
+
+Auto:NewToggle("Auto Coletar Moedas", "Coleta todas as moedas automaticamente", function(state)
+    getgenv().autoCollect = state
+    while getgenv().autoCollect do task.wait()
+        for _,v in pairs(workspace:GetDescendants()) do
+            if v.Name == "Coin" and v:IsA("BasePart") then
+                firetouchinterest(Player.Character.HumanoidRootPart, v, 0)
+            end
+        end
+    end
+end)
+
+Auto:NewToggle("Auto Plantar Sementes", "Planta automaticamente", function(state)
+    getgenv().autoPlant = state
+    while getgenv().autoPlant do task.wait(2)
+        game.ReplicatedStorage.Events.PlantSeed:FireServer()
+    end
+end)
+
+Auto:NewToggle("Auto Capturar Brainrots", "Captura automaticamente os brainrots próximos", function(state)
+    getgenv().autoCatch = state
+    while getgenv().autoCatch do task.wait()
+        for _,v in pairs(workspace:GetChildren()) do
+            if v.Name == "Brainrot" and v:FindFirstChild("HumanoidRootPart") then
+                Player.Character.HumanoidRootPart.CFrame = v.HumanoidRootPart.CFrame
+                game.ReplicatedStorage.Events.Capture:FireServer(v)
+            end
+        end
+    end
+end)
+
+-- Aba Player
+local PlayerTab = Window:NewTab("Player")
+local PlayerSec = PlayerTab:NewSection("Movimentação")
+
+PlayerSec:NewSlider("Velocidade", "Muda sua velocidade", 200, 16, function(s)
+    Player.Character.Humanoid.WalkSpeed = s
+end)
+
+PlayerSec:NewSlider("Pulo", "Aumenta a altura do pulo", 200, 50, function(s)
+    Player.Character.Humanoid.JumpPower = s
+end)
+
+PlayerSec:NewButton("Ativar Fly", "Permite voar", function()
+    loadstring(game:HttpGet("https://pastebin.com/raw/YSL3xKYU"))()
+end)
+
+-- Aba Teleporte
+local Teleport = Window:NewTab("Teleporte")
+local TP = Teleport:NewSection("Locais")
+
+TP:NewButton("Ir para Base", "Teleporta para base inicial", function()
+    Player.Character.HumanoidRootPart.CFrame = CFrame.new(0,10,0)
+end)
+
+TP:NewButton("Ir para Loja", "Teleporta até a loja", function()
+    local shop = workspace:FindFirstChild("Shop")
+    if shop then
+        Player.Character.HumanoidRootPart.CFrame = shop.CFrame + Vector3.new(0,5,0)
+    end
+end)
+
+TP:NewButton("Ir para Brainrots", "Vai para área dos brainrots", function()
+    local zone = workspace:FindFirstChild("BrainrotsZone")
+    if zone then
+        Player.Character.HumanoidRootPart.CFrame = zone.CFrame + Vector3.new(0,10,0)
+    end
+end)
+
+-- Créditos
+local Creds = Window:NewTab("Créditos")
+local Dev = Creds:NewSection("Feito por JP 🔥 | PDV Hub Oficial")
+
+Dev:NewLabel("Interface Tech + Auto Funções para Plants vs Brainrots")
+Dev:NewLabel("Use no celular (Fluxus, Arceus X, Delta, Hydrogen etc.)")
+
+Library:ToggleUI()
